@@ -1,0 +1,12 @@
+[project]
+name = "dockerscan"
+version = "0.1.0"
+description = "DockerScan - Dockerfile 모범사례 점검기 (표준 라이브러리만, 도커 실행 없음)"
+requires-python = ">=3.10"
+dependencies = []
+
+[project.scripts]
+dockerscan = "dockerscan.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
