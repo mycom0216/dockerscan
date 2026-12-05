@@ -161,6 +161,7 @@ def _is_dep_install(t: list[str]) -> bool:
 
 def _chain(df: Dockerfile, idx: int, seen: set[int] | None = None) -> list[Instruction]:
     """스테이지 idx 의 명령을, FROM 으로 참조한 앞선 스테이지 명령(조상) 뒤에 이어 반환."""
+    # 상속받은 단계 명령을 앞에 붙여 마지막 USER나 HEALTHCHECK가 최종 적용값이 되도록 순서를 보존한다.
     seen = seen if seen is not None else set()
     if idx in seen:
         return []
@@ -187,6 +188,7 @@ def rule_ds001(df: Dockerfile) -> list[Finding]:
         low = ref.lower()
         skip = low == "scratch" or "$" in ref or "@" in ref or low in names
         if not skip:
+            # 이미지 태그는 마지막 경로 요소 기준으로 본다. 레지스트리 주소의 포트를 이미지 태그로 오인하지 않는다.
             last = ref.rsplit("/", 1)[-1]
             if ":" not in last:
                 out.append(_mk("DS001", st.line, st.index,
@@ -199,6 +201,7 @@ def rule_ds001(df: Dockerfile) -> list[Finding]:
     return out
 
 
+# 이미지 보안 지적은 빌드 중간 단계가 아닌 최종 실행 단계의 사용자 설정을 사용한다.
 def rule_ds002(df: Dockerfile) -> list[Finding]:
     final = len(df.stages) - 1
     chain = _chain(df, final)
@@ -229,6 +232,7 @@ def rule_ds003(df: Dockerfile) -> list[Finding]:
             continue
         checksum = any(f.startswith("--checksum") for f in flags)
         has_url = has_plain = False
+        # 마지막 토큰은 복사 목적지다. 원격 출처 판단은 원본 인자에만 적용한다.
         for src in toks[:-1]:
             if _URL.match(src):
                 has_url = True
@@ -250,6 +254,7 @@ def _apt_rules(df: Dockerfile) -> list[Finding]:
         installs = [c for c in shell_commands(ins.args) if _apt_install(c) is not None]
         if not installs:
             continue
+        # 설치와 캐시 정리가 한 RUN에 있어야 캐시 파일이 이전 이미지 계층에 남지 않는다.
         if "/var/lib/apt/lists" not in ins.args:
             out.append(_mk("DS004", ins.line, ins.stage,
                            "apt-get install 뒤에 같은 RUN 에서 apt 목록 캐시를 지우지 않습니다"))
@@ -304,6 +309,7 @@ def rule_ds007(df: Dockerfile) -> list[Finding]:
     for ins in df.instructions:
         if ins.cmd not in ("ENV", "ARG"):
             continue
+        # 키와 줄 위치만 결과에 남긴다. 비밀로 추정한 값 자체를 리포트에 넣지 않는다.
         for key, value in parse_kv(ins.args):
             if not _SECRET_KEY.search(key) or key.upper().endswith(("_FILE", "_PATH")):
                 continue
@@ -315,6 +321,7 @@ def rule_ds007(df: Dockerfile) -> list[Finding]:
     return out
 
 
+# 상속된 상태점검도 확인하지만, 마지막 HEALTHCHECK NONE은 이전 설정을 명시적으로 비활성화한다.
 def rule_ds008(df: Dockerfile) -> list[Finding]:
     final = len(df.stages) - 1
     hcs = [i for i in _chain(df, final) if i.cmd == "HEALTHCHECK"]
@@ -338,6 +345,7 @@ def rule_ds009(df: Dockerfile) -> list[Finding]:
         else:
             flush()
             run = [ins] if ins.cmd == "RUN" else []
+    # 파일 끝에 도달해도 누적된 RUN 묶음은 판정해야 한다. 마지막 연속 구간을 누락하지 않는다.
     flush()
     return out
 
@@ -345,6 +353,7 @@ def rule_ds009(df: Dockerfile) -> list[Finding]:
 def rule_ds010(df: Dockerfile) -> list[Finding]:
     out = []
     for st in df.stages:
+        # 전체 컨텍스트 COPY가 의존성 설치보다 앞서면 일반 소스 변경으로 설치 계층도 다시 계산된다.
         first_copy: Instruction | None = None
         for ins in df.by_stage.get(st.index, []):
             if ins.cmd == "COPY":
@@ -385,6 +394,7 @@ RULES = [rule_ds001, rule_ds002, rule_ds003, rule_ds004, rule_ds005, rule_ds006,
          rule_ds007, rule_ds008, rule_ds009, rule_ds010, rule_ds011]
 
 
+# 규칙은 모두 동일한 파싱 결과를 읽는다. 출력 순서는 원본 행과 규칙 ID로 고정한다.
 def run_rules(df: Dockerfile) -> list[Finding]:
     findings: list[Finding] = []
     for rule in RULES:

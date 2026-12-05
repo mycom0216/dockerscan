@@ -36,6 +36,7 @@ def run_cli(*argv):
     return code, buf.getvalue()
 
 
+# 파서가 여러 줄 지시문, 스테이지 소속과 원본 위치를 올바르게 복원하는지 본다.
 class TestParser(unittest.TestCase):
     def test_line_continuation_joins_and_tracks_lines(self):
         df = parse("FROM a:1\nRUN echo one \\\n    && echo two\nCMD x\n")
@@ -239,6 +240,7 @@ class TestRuleSecrets(unittest.TestCase):
         self.assertNotIn("DS007", ids(self.BASE + "ENV APP_MODE=production\n"))
 
 
+# 검사하는 단계와 상속된 설정, 명시된 비활성화를 서로 다른 경우로 검증한다.
 class TestRuleHealthcheck(unittest.TestCase):
     def test_missing_flagged(self):
         self.assertIn("DS008", ids("FROM a:1\nUSER u\n"))
@@ -338,6 +340,7 @@ class TestSamples(unittest.TestCase):
         self.assertEqual(got, [("DS001", 2), ("DS006", 14), ("DS002", 18), ("DS011", 20), ("DS008", 22)])
 
 
+# 비밀로 분류하는 것뿐 아니라 리포트 출력에서 입력 값이 숨겨지는지도 확인한다.
 class TestSecretMasking(unittest.TestCase):
     def test_fake_secrets_never_appear_in_any_output(self):
         for fmt in ("md", "json"):
@@ -388,6 +391,7 @@ class TestReport(unittest.TestCase):
         self.assertEqual(a, b)
 
 
+# 실제 명령 호출에서 부분 실패 결과와 종료 코드 계약을 확인한다.
 class TestCli(unittest.TestCase):
     def test_default_exit_zero_even_with_findings(self):
         code, out = run_cli("check", str(SAMPLES / "02_bad.Dockerfile"))

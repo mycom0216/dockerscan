@@ -12,6 +12,7 @@ SEVERITIES = ("HIGH", "MEDIUM", "LOW")
 
 def build_report(results: list[dict], errors: list[dict]) -> dict:
     """results: [{path, instructions, stages, findings: list[Finding]}], errors: [{path, message}]"""
+    # 파일별 상세 결과와 전역 합계를 같은 Finding 목록에서 만들어 집계 기준이 어긋나지 않게 한다.
     by_sev: Counter = Counter()
     by_rule: Counter = Counter()
     files = []
@@ -68,6 +69,7 @@ def to_markdown(report: dict) -> str:
         for x in f["findings"]:
             out.append(f"| {x['line']} | {x['severity']} | {x['rule_id']} | {_esc(x['message'])} |")
         out.append("")
+        # 같은 규칙이 한 파일에서 여러 번 나와도 대응 힌트는 규칙당 한 번만 제공한다.
         hints = {}
         for x in f["findings"]:
             hints.setdefault(x["rule_id"], x["hint"])

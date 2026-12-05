@@ -55,6 +55,7 @@ def parse(text: str) -> Dockerfile:
     n = len(lines)
     instructions: list[Instruction] = []
     stages: list[Stage] = []
+    # 첫 FROM 이전의 전역 ARG는 아직 어느 스테이지에도 속하지 않아 -1로 표시한다.
     stage = -1
     i = 0
     while i < n:
@@ -62,6 +63,7 @@ def parse(text: str) -> Dockerfile:
         if not s or s.startswith("#"):
             i += 1
             continue
+        # 여러 물리 행을 한 지시문으로 합치되 보고서가 가리킬 원본 시작/끝 행은 유지한다.
         start = i
         parts: list[str] = []
         last = i
@@ -85,6 +87,7 @@ def parse(text: str) -> Dockerfile:
         cmd = pieces[0].upper()
         args = pieces[1].strip() if len(pieces) > 1 else ""
         i = last + 1
+        # 히어독 본문은 빌드 명령 스트림이 아니다. 종료 태그를 확인한 경우에만 본문을 건너뛴다.
         if cmd in _HEREDOC_CMDS:
             m = _HEREDOC.search(args)
             if m:
@@ -95,6 +98,7 @@ def parse(text: str) -> Dockerfile:
                 if j < n:  # 종료 태그를 찾은 경우에만 히어독으로 취급
                     last = j
                     i = j + 1
+        # FROM이 새 단계 경계를 만든다. 베이스 이미지와 별칭을 남겨 뒤의 단계 상속 판정에서 재사용한다.
         if cmd == "FROM":
             toks = [t for t in args.split() if not t.startswith("--")]
             if not toks:
@@ -122,6 +126,7 @@ def split_flags(args: str) -> tuple[list[str], str]:
 def file_args(args: str) -> tuple[list[str], list[str]]:
     """COPY/ADD 인자를 (옵션, 토큰 목록)으로 분해한다. JSON 형식도 지원."""
     flags, rest = split_flags(args)
+    # JSON 인자 형식과 셸 단어 형식 모두 동일한 토큰 목록을 반환하므로 규칙은 구문 차이를 몰라도 된다.
     if rest.startswith("["):
         try:
             arr = json.loads(rest)
