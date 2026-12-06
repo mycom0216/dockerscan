@@ -159,6 +159,8 @@ def _is_dep_install(t: list[str]) -> bool:
     return False
 
 
+# 멀티 스테이지 빌드에서는 현재 스테이지가 앞 스테이지를 베이스로 삼을 수 있습니다.
+# 따라서 설정의 출처를 찾을 때는 같은 파일의 모든 앞선 명령이 아니라 실제 베이스 체인을 기준으로 판단합니다.
 def _chain(df: Dockerfile, idx: int, seen: set[int] | None = None) -> list[Instruction]:
     """스테이지 idx 의 명령을, FROM 으로 참조한 앞선 스테이지 명령(조상) 뒤에 이어 반환."""
     # 상속받은 단계 명령을 앞에 붙여 마지막 USER나 HEALTHCHECK가 최종 적용값이 되도록 순서를 보존한다.
