@@ -3,13 +3,26 @@
 Dockerfile 모범사례 점검기. 도커 실행·네트워크 없이 **텍스트만으로** 보안·낭비 패턴을 찾는다. 외부 의존성 없음(Python 표준 라이브러리). 비밀값(ENV/ARG 값)과 ADD URL 은 리포트에 출력하지 않는다.
 
 ## 실행
-```bash
-cd dockerscan
-set PYTHONPATH=src            # PowerShell: $env:PYTHONPATH="src"
-python -m dockerscan check samples/02_bad.Dockerfile
-python -m dockerscan check samples/*.Dockerfile --format json --fail-on high
-python -I -m unittest discover -s tests
+
+저장소 루트에서 실행합니다. Python 표준 라이브러리만 필요하며 Docker는 필요 없습니다.
+
+**Windows PowerShell**
+
+```powershell
+$env:PYTHONPATH = 'src'
+python -m dockerscan check samples/01_good.Dockerfile
+python -m dockerscan check samples/02_bad.Dockerfile --format json --fail-on high
 ```
+
+**macOS / Linux**
+
+```bash
+PYTHONPATH=src python3 -m dockerscan check samples/01_good.Dockerfile
+PYTHONPATH=src python3 -m dockerscan check samples/02_bad.Dockerfile --format json --fail-on high
+```
+
+첫 명령은 지적 사항이 없고 종료 코드가 0입니다. 두 번째는 문제가 있는 샘플이라 종료 코드가 1입니다. 테스트는 저장소 루트에서 `python -m unittest discover -s tests`로 실행합니다.
+
 종료 코드: 0 정상 / 1 `--fail-on` 기준 이상 지적 / 2 입력 오류(읽기 실패, 비 UTF-8, FROM 없음)·사용법 오류.
 
 ## 규칙
